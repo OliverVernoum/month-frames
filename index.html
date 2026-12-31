@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Month frames</title>
-<meta name="claude:search" content="A photo collage maker for monthly photo dumps. Import a batch of photos to sort them by month, pick four for each month, drag and zoom each one, and save a square image with the month spelled in white letter beads in the middle. Lilac page with a bead-and-cord month picker. Also called a 2x2 photo grid, monthly recap or year in review collage maker.">
+<meta name="claude:search" content="A photo collage maker for monthly photo dumps. Import a batch of photos to sort them by month, pick four for each month, drag and zoom each one, and save a square image with the month spelled in white letter beads in the middle, in a choice of six letter styles. Lilac page with a bead-and-cord month picker. Also called a 2x2 photo grid, monthly recap or year in review collage maker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=DM+Serif+Display&family=M+PLUS+Rounded+1c:wght@500;800&family=Permanent+Marker&family=Press+Start+2P&family=Special+Elite&display=swap">
 <style>
 /* Letter-bead kit: lilac tray, white beads, cherry cord. */
 :root{color-scheme:light dark;--bg:light-dark(#c9b8f5,#241a40);--ink:light-dark(#2a1548,#f1eaff);--cord:light-dark(#d11a4a,#ff5c84);--on:light-dark(#fff,#2a0815);--bead:#fffdfa;--beadink:#1d1526;--soft:light-dark(#b7a3ec,#382a5e)}
@@ -90,6 +90,13 @@ h2{margin:6px 0 0;font-size:20px;font-weight:800;line-height:1.2}
 #thumbs img{display:block;width:100%;height:100%;object-fit:cover}
 #thumbs button[aria-pressed=true]::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 5px var(--cord)}
 </style>
+<style>
+#fonts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#fonts button{min-height:50px;padding:4px;border:0;border-radius:11px;background:var(--bead);color:var(--beadink);font-size:17px;line-height:1.1;box-shadow:inset 0 -3px 0 #d9d2e4}
+#fonts button[aria-pressed=true]{background:var(--cord);color:var(--on);box-shadow:none}
+</style>
+<h2 id="fonth">Letter style</h2>
+<div id="fonts" role="group" aria-labelledby="fonth"></div>
 <section id="tray" aria-labelledby="trayh">
 <h2 id="trayh"></h2>
 <p id="trayp"></p>
@@ -112,7 +119,12 @@ h2{margin:6px 0 0;font-size:20px;font-weight:800;line-height:1.2}
 <script>
 {
 const $=i=>document.getElementById(i), MONTHS='January February March April May June July August September October November December'.split(' ');
-const S=1440,H=S/2,EMPTY=['#ff9fb8','#ffd86b','#8fd6ff','#a5e3b4'],FONT='"M PLUS Rounded 1c",ui-rounded,Arial,sans-serif';
+const S=1440,H=S/2,EMPTY=['#ff9fb8','#ffd86b','#8fd6ff','#a5e3b4'];
+// letter styles: name, canvas/CSS font family, weight, size as a share of the bead
+const FONTS=[['Rounded','"M PLUS Rounded 1c",ui-rounded,Arial,sans-serif',800,.74],['Classic','"DM Serif Display",Georgia,serif',400,.8],['Typewriter','"Special Elite","Courier New",monospace',400,.8],
+  ['Marker','"Permanent Marker","Comic Sans MS",cursive',400,.72],['Chunky','"Bowlby One",Impact,sans-serif',400,.62],['Pixel','"Press Start 2P","Courier New",monospace',400,.6]];
+let font=FONTS[0];
+try{font=FONTS.find(f=>f[0]===localStorage.getItem('mf-font'))||font}catch{}
 const cv=$('cv'),ctx=cv.getContext('2d'),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // data[month][slot] = {blob,img,x,y,z}: x,y are 0..1 pan positions, z is zoom over "cover"
 const data=MONTHS.map(()=>[null,null,null,null]);
@@ -154,7 +166,7 @@ function beads(word){
     else{
       box(0);const g=ctx.createLinearGradient(-b/2,-b/2,b/2,b/2);g.addColorStop(0,'#fff');g.addColorStop(.7,'#f6f5f3');g.addColorStop(1,'#d8d5d1');ctx.fillStyle=g;ctx.fill();
       box(b*.07);ctx.fillStyle='#fdfdfc';ctx.fill();
-      ctx.font=`800 ${b*.74}px ${FONT}`;ctx.textAlign='center';const t=ctx.measureText(ch),w=t.width;
+      ctx.font=`${font[2]} ${b*font[3]}px ${font[1]}`;ctx.textAlign='center';const t=ctx.measureText(ch),w=t.width;
       ctx.scale(Math.min(1,b*.72/w),1);ctx.fillStyle='#17151a';ctx.fillText(ch,0,(t.actualBoundingBoxAscent-t.actualBoundingBoxDescent)/2);
     }
     ctx.restore();
@@ -296,7 +308,11 @@ if(!window.claude){$('dl').hidden=false;$('dl').textContent='Save image'}
 window.claude?.use?.('downloads').then(d=>{downloads=d;$('dl').hidden=!d}).catch(()=>{});
 
 render();tray();
-document.fonts.load(`800 60px ${FONT}`,'JANURY').then(redraw,()=>{});document.fonts.ready.then(redraw);
+const loadFont=()=>document.fonts.load(`${font[2]} 60px ${font[1]}`,'JANUARY').then(redraw,()=>{});
+$('fonts').innerHTML=FONTS.map(([n,fam,w])=>`<button style='font-family:${fam};font-weight:${w}'>${n}</button>`).join('');
+const fb=[...$('fonts').children],showFont=()=>{fb.forEach((b,i)=>b.setAttribute('aria-pressed',FONTS[i]===font));redraw();loadFont()};
+fb.forEach((b,i)=>b.onclick=()=>{font=FONTS[i];try{localStorage.setItem('mf-font',font[0])}catch{}showFont()});
+showFont();document.fonts.ready.then(redraw);
 dbp.then(async d=>{if(!d)return;
   for(let k=0;k<12;k++){const v=await new Promise(r=>{const q=d.transaction('m').objectStore('m').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()});
     for(let i=0;v&&i<4;i++)if(v[i])try{const img=await load(v[i].blob);data[k][i]??={...v[i],img}}catch{}

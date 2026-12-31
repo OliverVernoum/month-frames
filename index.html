@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Month frames</title>
+<meta name="claude:search" content="A photo collage maker for monthly photo dumps. Import a batch of photos to sort them by month, pick four for each month, drag and zoom each one, and save a square image with the month spelled in white letter beads in the middle. Lilac page with a bead-and-cord month picker. Also called a 2x2 photo grid, monthly recap or year in review collage maker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+/* Letter-bead kit: lilac tray, white beads, cherry cord. */
+:root{color-scheme:light dark;--bg:light-dark(#c9b8f5,#241a40);--ink:light-dark(#2a1548,#f1eaff);--cord:light-dark(#d11a4a,#ff5c84);--on:light-dark(#fff,#2a0815);--bead:#fffdfa;--beadink:#1d1526;--soft:light-dark(#b7a3ec,#382a5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c",ui-rounded,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+main{max-width:1080px;margin:auto;padding:22px 16px 40px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+h1{margin:0;font-size:32px;font-weight:800;line-height:1.05}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:44px;padding-top:44px}
+h1,#months,#panel{grid-column:2}#stage{grid-column:1;grid-row:1/4;align-self:start}}
+</style>
+</head>
+<body>
+<main>
+<h1>Month frames</h1>
+
+<style>
+#months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 6px}
+#months button{position:relative;min-height:46px;padding:4px 0 9px;border:0;border-radius:11px;background:var(--bead);color:var(--beadink);font-weight:800;box-shadow:inset 0 -3px 0 #d9d2e4;isolation:isolate}
+#months button::before{content:"";position:absolute;z-index:-1;left:-6px;width:6px;top:50%;height:3px;background:var(--cord)}
+#months button:nth-child(6n+1)::before{left:-16px;width:16px}
+#months button:nth-child(6n)::after{content:"";position:absolute;right:-16px;width:16px;top:50%;height:3px;background:var(--cord)}
+#months button[aria-pressed=true]{background:var(--cord);color:var(--on);box-shadow:none}
+#months i{position:absolute;bottom:7px;left:50%;translate:-50%;height:3px;border-radius:2px;background:currentColor}
+</style>
+<div id="months" role="group" aria-label="Month"></div>
+
+<style>
+#stage{position:relative;aspect-ratio:1;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage canvas{display:block;width:100%;height:100%}
+#tiles{position:absolute;inset:0;display:grid;grid-template:1fr 1fr/1fr 1fr}
+#tiles button{border:0;padding:0;background:none;color:#2a1548;font-weight:800;font-size:17px}
+#tiles button.full{touch-action:none;cursor:grab}
+#tiles button.on{box-shadow:inset 0 0 0 4px var(--cord)}
+#tiles button:focus-visible{outline-offset:-8px}
+#tiles svg{display:block;margin:0 auto 4px;width:34px;height:34px}
+</style>
+<div id="stage">
+<canvas id="cv" width="1440" height="1440" role="img" aria-label="Frame preview"></canvas>
+<div id="tiles"></div>
+</div>
+
+<style>
+#panel{display:grid;gap:14px;align-content:start}
+#panel p{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{flex:1;min-height:46px;padding:8px 12px;border:0;border-radius:12px;background:var(--soft);font-weight:800}
+.row button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.big{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--cord);color:var(--on);font-weight:800;font-size:18px}
+.big:disabled{background:var(--soft);color:var(--ink)}
+label{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;font-weight:800}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--cord)}
+#edit{display:grid;gap:8px}
+#msg{color:var(--ink);font-weight:800}
+dialog{width:min(560px,calc(100% - 24px));max-height:94dvh;border:0;border-radius:20px;padding:16px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#160c2acc}
+dialog img{display:block;width:100%;height:auto;margin-bottom:12px;-webkit-touch-callout:default}
+dialog p{margin:0 0 12px}
+</style>
+<div id="panel">
+<p id="tip"></p>
+<div id="edit" hidden>
+<label for="zoom">Zoom <input id="zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+<div class="row"><button id="swap" aria-pressed="false">Swap</button><button id="replace">Replace</button><button id="remove">Remove</button></div>
+</div>
+<p id="msg" role="status" hidden></p>
+<button class="big" id="add">Add photos</button>
+<button class="big" id="save" hidden></button>
+<style>
+#tray{display:grid;gap:10px}
+h2{margin:6px 0 0;font-size:20px;font-weight:800;line-height:1.2}
+#thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-height:340px;overflow-y:auto}
+#thumbs button{position:relative;aspect-ratio:1;border:0;padding:0;background:var(--soft)}
+#thumbs button:focus-visible{outline-offset:-4px}
+#thumbs img{display:block;width:100%;height:100%;object-fit:cover}
+#thumbs button[aria-pressed=true]::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 5px var(--cord)}
+</style>
+<section id="tray" aria-labelledby="trayh">
+<h2 id="trayh"></h2>
+<p id="trayp"></p>
+<div id="thumbs"></div>
+<div class="row"><button id="import">Choose photos to sort</button><button id="clear" hidden>Clear imported</button></div>
+</section>
+<p>Photos stay on this device. Each month is kept while you work on the others.</p>
+</div>
+<input id="file" type="file" accept="image/*" multiple hidden aria-label="Photos">
+<input id="batch" type="file" accept="image/*" multiple hidden aria-label="Photos to sort by month">
+</main>
+
+<dialog id="done" aria-label="Finished frame">
+<img id="out" alt="Finished month frame">
+<p>On a phone, press and hold the image, then save it to Photos.</p>
+<p id="err" role="status" hidden></p>
+<div class="row"><button id="dl" hidden>Download</button><button id="close">Close</button></div>
+</dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), MONTHS='January February March April May June July August September October November December'.split(' ');
+const S=1440,H=S/2,EMPTY=['#ff9fb8','#ffd86b','#8fd6ff','#a5e3b4'],FONT='"M PLUS Rounded 1c",ui-rounded,Arial,sans-serif';
+const cv=$('cv'),ctx=cv.getContext('2d'),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+// data[month][slot] = {blob,img,x,y,z}: x,y are 0..1 pan positions, z is zoom over "cover"
+const data=MONTHS.map(()=>[null,null,null,null]);
+let m=0,sel=-1,swapping=false,target=-1,downloads=null,blobOut=null;
+try{m=clamp(+localStorage.getItem('mf-month')||0,0,11)}catch{}
+
+/* storage: a convenience, so every failure just means photos last for this visit only */
+const dbp=new Promise((ok,no)=>{const r=indexedDB.open('month-frames',2);r.onupgradeneeded=()=>{for(const n of['m','pool'])r.result.objectStoreNames.contains(n)||r.result.createObjectStore(n)};r.onblocked=()=>no();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}).catch(()=>null);
+let timer;
+const store=k=>{const v=data[k].map(p=>p&&{key:p.key,blob:p.blob,x:p.x,y:p.y,z:p.z});dbp.then(d=>d&&d.transaction('m','readwrite').objectStore('m').put(v,k)).catch(()=>{})};
+const storeSoon=()=>{const k=m;clearTimeout(timer);timer=setTimeout(()=>store(k),300)};
+
+const load=blob=>new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(blob);i.onload=()=>ok(i);i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u});
+const free=i=>URL.revokeObjectURL(i.src);
+function shrink(i,max,q){
+  const k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
+  c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);
+  return new Promise((ok,no)=>c.toBlob(b=>{c.width=c.height=0;b?ok(b):no()},'image/jpeg',q));
+}
+async function prepare(file){ // shrink to what the frame can use, so 48 photos fit in memory
+  const i=await load(file),blob=await shrink(i,2000,.92).finally(()=>free(i));
+  return{blob,img:await load(blob),x:.5,y:.5,z:1};
+}
+
+const size=p=>{const k=H/Math.min(p.img.naturalWidth,p.img.naturalHeight)*p.z;return[p.img.naturalWidth*k,p.img.naturalHeight*k]};
+function draw(){
+  data[m].forEach((p,i)=>{const X=i%2*H,Y=(i>>1)*H;ctx.save();ctx.beginPath();ctx.rect(X,Y,H,H);ctx.clip();
+    if(p){const[w,h]=size(p);ctx.drawImage(p.img,X-(w-H)*p.x,Y-(h-H)*p.y,w,h)}else{ctx.fillStyle=EMPTY[i];ctx.fillRect(X,Y,H,H)}ctx.restore()});
+  beads(MONTHS[m].toUpperCase());
+}
+function beads(word){
+  const b=S*.06,step=b*.97,x0=H-step*(word.length-1)/2;
+  const rnd=i=>{const v=Math.sin((i+1)*127.1+m*311.7)*43758.5453;return(v-Math.floor(v))*2-1}; // same wobble every time
+  for(let pass=0;pass<2;pass++)[...word].forEach((ch,i)=>{
+    ctx.save();ctx.translate(x0+i*step,H+rnd(i)*b*.06);ctx.rotate(rnd(i+40)*.07);
+    const box=(q)=>{ctx.beginPath();ctx.roundRect(-b/2+q,-b/2+q,b-2*q,b-2*q,b*.15)};
+    if(!pass){ctx.shadowColor='#0007';ctx.shadowBlur=b*.16;ctx.shadowOffsetY=b*.06;ctx.fillStyle='#e9e7e4';box(0);ctx.fill()}
+    else{
+      box(0);const g=ctx.createLinearGradient(-b/2,-b/2,b/2,b/2);g.addColorStop(0,'#fff');g.addColorStop(.7,'#f6f5f3');g.addColorStop(1,'#d8d5d1');ctx.fillStyle=g;ctx.fill();
+      box(b*.07);ctx.fillStyle='#fdfdfc';ctx.fill();
+      ctx.font=`800 ${b*.74}px ${FONT}`;ctx.textAlign='center';const t=ctx.measureText(ch),w=t.width;
+      ctx.scale(Math.min(1,b*.72/w),1);ctx.fillStyle='#17151a';ctx.fillText(ch,0,(t.actualBoundingBoxAscent-t.actualBoundingBoxDescent)/2);
+    }
+    ctx.restore();
+  });
+}
+let raf=0;const redraw=()=>{raf||(raf=requestAnimationFrame(()=>{raf=0;draw()}))};
+
+$('months').innerHTML=MONTHS.map(n=>`<button aria-label="${n}">${n.slice(0,3)}<i></i></button>`).join('');
+$('tiles').innerHTML='<button></button>'.repeat(4);
+const mb=[...$('months').children],tb=[...$('tiles').children],WHERE=['top left','top right','bottom left','bottom right'];
+function render(){
+  const slots=data[m],n=slots.filter(Boolean).length;
+  mb.forEach((b,k)=>{const c=data[k].filter(Boolean).length;b.setAttribute('aria-pressed',k===m);b.setAttribute('aria-label',`${MONTHS[k]}, ${c} of 4 photos`);b.lastChild.style.width=c*8+'px'});
+  tb.forEach((b,i)=>{const p=slots[i];b.className=(p?'full':'')+(i===sel?' on':'');b.setAttribute('aria-label',(p?'Edit ':'Add ')+WHERE[i]+' photo');
+    b.innerHTML=p?'':'<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 5v24M5 17h24" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>Add photo'});
+  const p=slots[sel];$('edit').hidden=!p;if(p)$('zoom').value=p.z;$('swap').setAttribute('aria-pressed',swapping);
+  $('tip').textContent=swapping?'Tap the photo to swap with.':sel>=0&&!p?'Now choose a photo below for this space.':p?'Drag the photo to move it. Pinch or use the slider to zoom.':n?'Tap a photo to move, zoom or swap it.':'Pick a month, then add four photos.';
+  $('add').hidden=n===4;$('add').textContent=n?`Add ${4-n} more`:'Add four photos';
+  $('save').hidden=n<4;$('save').textContent='Save '+MONTHS[m];
+  redraw();
+}
+const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+
+mb.forEach((b,k)=>b.onclick=()=>{m=k;sel=-1;swapping=false;say('');try{localStorage.setItem('mf-month',k)}catch{}render();tray();$('thumbs').scrollTop=0});
+
+/* imported photos, offered month by month. month -1 means no date was found */
+const YEAR=new Date(Date.now()-31*864e5).getFullYear(); // through January this is still last year, for late round-ups
+const pool=new Map; // key -> {month,when,blob,thumb,url}
+async function taken(file){ // date taken from EXIF (JPEG, HEIC, PNG), else the file's own date
+  const buf=await file.slice(0,524288).arrayBuffer(),hit=/(?:Exif\0\0|eXIf)(?=II\*\0|MM\0\*)/.exec(new TextDecoder('latin1').decode(buf));
+  if(hit)try{
+    const o=hit.index+hit[0].length,v=new DataView(buf,o),le=v.getUint8(0)===73,u2=p=>v.getUint16(p,le),u4=p=>v.getUint32(p,le);
+    const tag=(ifd,t)=>{for(let n=u2(ifd),p=ifd+2;n--;p+=12)if(u2(p)===t)return u4(p+8)};
+    const sub=tag(u4(4),0x8769),at=(sub&&tag(sub,0x9003))||tag(u4(4),0x132);
+    const d=at&&/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(new TextDecoder('latin1').decode(new Uint8Array(buf,o+at,19)));
+    if(d&&+d[1])return new Date(+d[1],d[2]-1,+d[3],+d[4],+d[5]);
+  }catch{}
+  return Date.now()-file.lastModified>36e5?new Date(file.lastModified):null; // a brand-new file date is just the picker's copy
+}
+const poolAdd=(key,v)=>pool.set(key,{...v,url:URL.createObjectURL(v.thumb)});
+function tray(){
+  const list=[...pool].filter(([,v])=>v.month===m||v.month<0).sort((a,b)=>(a[1].month<0)-(b[1].month<0)||a[1].when-b[1].when);
+  const dated=list.filter(([,v])=>v.month>=0).length,un=list.length-dated,used=new Set(data[m].map(p=>p?.key));
+  $('trayh').textContent=dated?`${dated} photo${dated>1?'s':''} from ${MONTHS[m]} ${YEAR}`:pool.size?`Nothing from ${MONTHS[m]} ${YEAR} yet`:`Sort your ${YEAR} photos by month`;
+  $('trayp').textContent=un?`${dated?'The last ':''}${un} below ${un>1?'have':'has'} no date, so ${un>1?'they show':'it shows'} in every month.`:dated?'Tap to add one to the frame. Tap again to take it out.':pool.size?`Import more, or search “${MONTHS[m]} ${YEAR}” in the photo picker.`:'Choose lots at once. Each photo goes to the month it was taken.';
+  $('thumbs').replaceChildren(...list.map(([key,v],n)=>{const b=document.createElement('button'),i=new Image;i.src=v.url;i.alt='';i.loading='lazy';b.append(i);
+    b.setAttribute('aria-label',`Photo ${n+1}, ${v.month<0?'no date':new Date(v.when).toLocaleDateString()}`);b.setAttribute('aria-pressed',used.has(key));b.onclick=()=>choose(key);return b}));
+  $('import').textContent=pool.size?'Import more':'Choose photos to sort';$('clear').hidden=!pool.size;
+}
+const marks=()=>{const keep=$('thumbs').scrollTop;tray();$('thumbs').scrollTop=keep};
+let busy=false;
+async function choose(key){
+  if(busy)return;
+  const k=m,s=data[k],at=s.findIndex(p=>p?.key===key);say('');
+  if(at>=0){free(s[at].img);s[at]=null;sel=-1;swapping=false}
+  else{
+    const i=sel>=0?sel:s.indexOf(null);
+    if(i<0)return say('This frame is full. Tap the photo you want to change, then choose a new one.');
+    busy=true;
+    try{const blob=pool.get(key).blob,img=await load(blob);s[i]&&free(s[i].img);s[i]={key,blob,img,x:.5,y:.5,z:1};if(k===m){sel=-1;swapping=false}}
+    catch{say('That photo couldn’t be opened. Import it again.')}
+    busy=false;
+  }
+  store(k);render();marks();
+}
+$('import').onclick=()=>{$('batch').value='';$('batch').click()};
+$('batch').onchange=async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  $('import').disabled=$('clear').disabled=true;
+  const d=await dbp;let added=0,other=0,bad=0,unsaved=false,n=0;
+  for(const f of files){ // one at a time: phones run out of memory decoding several
+    say(`Sorting ${++n} of ${files.length}…`);
+    try{
+      const t=await taken(f),key=[f.name,f.size,+t].join('|');
+      if(t&&t.getFullYear()!==YEAR){other++;continue}
+      if(pool.has(key))continue;
+      const i=await load(f);let v;
+      try{v={month:t?t.getMonth():-1,when:+t,blob:await shrink(i,2000,.88),thumb:await shrink(i,260,.8)}}finally{free(i)}
+      poolAdd(key,v);added++;
+      if(d)await new Promise(r=>{const x=d.transaction('pool','readwrite');x.objectStore('pool').put(v,key);x.oncomplete=r;x.onerror=x.onabort=()=>{unsaved=true;r()}});
+      if(added%12===0)marks();
+    }catch{bad++}
+  }
+  $('import').disabled=$('clear').disabled=false;marks();
+  say([`Sorted ${added} new photo${added===1?'':'s'}.`,other&&`Skipped ${other} not from ${YEAR}.`,bad&&`${bad} couldn’t be opened.`,(unsaved||!d)&&'This browser is out of space to keep them, so finish before closing the page.'].filter(Boolean).join(' '));
+};
+$('clear').onclick=()=>{for(const v of pool.values())URL.revokeObjectURL(v.url);pool.clear();dbp.then(d=>d&&d.transaction('pool','readwrite').objectStore('pool').clear()).catch(()=>{});say('Imported photos cleared. Your frames are unchanged.');marks()};
+
+const pick=i=>{target=i;$('file').value='';$('file').click()};
+$('add').onclick=()=>pick(-1);$('replace').onclick=()=>pick(sel);
+$('file').onchange=async e=>{
+  const files=[...e.target.files],k=m,s=data[k],order=target>=0?[target]:[];
+  for(let i=0;i<4;i++)if(i!==target&&!s[i])order.push(i);
+  if(!files.length)return;
+  const extra=files.length-order.length;let bad=0;say('Adding photos…');
+  for(const f of files){if(!order.length)break;try{const p=await prepare(f),i=order.shift();s[i]&&URL.revokeObjectURL(s[i].img.src);s[i]=p;render()}catch{bad++}}
+  store(k);marks();say(bad?`${bad} file${bad>1?'s':''} couldn’t be opened. Try a JPEG or PNG.`:extra>0?`A frame holds four photos, so ${extra} ${extra>1?'were':'was'} left out.`:'');render();
+};
+$('remove').onclick=()=>{URL.revokeObjectURL(data[m][sel].img.src);data[m][sel]=null;sel=-1;swapping=false;store(m);render();marks()};
+$('swap').onclick=()=>{swapping=!swapping;render()};
+$('zoom').oninput=e=>{data[m][sel].z=+e.target.value;redraw();storeSoon()};
+
+const pan=(p,dx,dy)=>{const[w,h]=size(p);if(w-H>.5)p.x=clamp(p.x-dx/(w-H),0,1);if(h-H>.5)p.y=clamp(p.y-dy/(h-H),0,1);redraw();storeSoon()};
+tb.forEach((b,i)=>{
+  const pts=new Map;let moved=false,travel=0;
+  const gap=()=>{const[a,c]=[...pts.values()];return Math.hypot(a[0]-c[0],a[1]-c[1])};
+  b.onpointerdown=e=>{if(!pts.size){moved=false;travel=0}if(!data[m][i]||swapping)return;b.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])};
+  b.onpointermove=e=>{
+    const q=pts.get(e.pointerId),p=data[m][i];if(!q||!p)return;
+    const dx=e.clientX-q[0],dy=e.clientY-q[1],k=S/cv.clientWidth,was=pts.size===2?gap():0;
+    travel+=Math.hypot(dx,dy);pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(travel<6&&!moved)return;
+    if(!moved){moved=true;if(sel!==i){sel=i;render()}}
+    if(was)p.z=clamp(p.z*gap()/was,1,3),$('zoom').value=p.z;
+    pan(p,dx*k/pts.size,dy*k/pts.size);
+  };
+  b.onpointerup=b.onpointercancel=e=>pts.delete(e.pointerId);
+  b.onclick=()=>{
+    if(moved){moved=false;return}
+    const s=data[m];
+    if(swapping){[s[sel],s[i]]=[s[i],s[sel]];sel=i;swapping=false;store(m);return render()}
+    if(!s[i]&&!$('thumbs').children.length)return pick(i);
+    sel=sel===i?-1:i;render();
+  };
+  b.onkeydown=e=>{const d={ArrowLeft:[-30,0],ArrowRight:[30,0],ArrowUp:[0,-30],ArrowDown:[0,30]}[e.key];if(d&&data[m][i]){e.preventDefault();pan(data[m][i],...d)}};
+});
+
+$('save').onclick=async()=>{draw();blobOut=await new Promise(r=>cv.toBlob(r,'image/jpeg',.95));
+  const r=new FileReader;r.onload=()=>{$('out').src=r.result;$('err').hidden=true;$('done').showModal()};r.readAsDataURL(blobOut)};
+// hosted outside Claude: the phone's share sheet (which has Save Image), or a plain download on a computer
+async function saveHosted(name){
+  const f=new File([blobOut],name,{type:'image/jpeg'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')throw e});
+  const a=document.createElement('a'),u=URL.createObjectURL(blobOut);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);
+}
+$('dl').onclick=async()=>{const err=$('err'),name=`${String(m+1).padStart(2,'0')}-${MONTHS[m].toLowerCase()}.jpg`;err.hidden=true;try{await(downloads?downloads.save({filename:name,data:blobOut}):saveHosted(name))}catch{err.textContent='The download didn’t go through. Press and hold the image instead.';err.hidden=false}};
+$('close').onclick=()=>$('done').close();
+if(!window.claude){$('dl').hidden=false;$('dl').textContent='Save image'}
+window.claude?.use?.('downloads').then(d=>{downloads=d;$('dl').hidden=!d}).catch(()=>{});
+
+render();tray();
+document.fonts.load(`800 60px ${FONT}`,'JANURY').then(redraw,()=>{});document.fonts.ready.then(redraw);
+dbp.then(async d=>{if(!d)return;
+  for(let k=0;k<12;k++){const v=await new Promise(r=>{const q=d.transaction('m').objectStore('m').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()});
+    for(let i=0;v&&i<4;i++)if(v[i])try{const img=await load(v[i].blob);data[k][i]??={...v[i],img}}catch{}
+    if(v)render()}
+  await new Promise(r=>{const q=d.transaction('pool').objectStore('pool').openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return r();pool.has(c.key)||poolAdd(c.key,c.value);c.continue()};q.onerror=r});
+  marks();
+}).catch(()=>{});
+}
+</script>
+</body>
+</html>
